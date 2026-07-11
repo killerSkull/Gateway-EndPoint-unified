@@ -1,0 +1,22 @@
+[
+  {
+    "id": "ejemplo-uuid-1234",
+    "name": "DeepSeek",
+    "format": "openai",
+    "url": "https://api.deepseek.com",
+    "apiKey": "sk-TU_CLAVE_AQUI",
+    "defaultModel": "deepseek-chat",
+    "active": true,
+    "createdAt": "2026-01-01T00:00:00.000Z"
+  },
+  {
+    "id": "ejemplo-uuid-5678",
+    "name": "Anthropic",
+    "format": "anthropic",
+    "url": "https://api.anthropic.com",
+    "apiKey": "sk-ant-TU_CLAVE_AQUI",
+    "defaultModel": "claude-3-5-sonnet-20241022",
+    "active": false,
+    "createdAt": "2026-01-01T00:00:00.000Z"
+  }
+]

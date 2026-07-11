@@ -1,0 +1,10 @@
+[
+  {
+    "id": "ejemplo-uuid-abcd",
+    "name": "Mi App Externa",
+    "key": "gw_ESTA_ES_UNA_CLAVE_DE_EJEMPLO_NO_REAL",
+    "endpointId": null,
+    "active": true,
+    "createdAt": "2026-01-01T00:00:00.000Z"
+  }
+]

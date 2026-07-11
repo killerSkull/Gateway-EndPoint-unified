@@ -1,0 +1,16 @@
+[Unit]
+Description=LM Studio HTTPS API Gateway
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=TU_USUARIO
+Group=TU_GRUPO
+WorkingDirectory=/ruta/al/proyecto
+ExecStart=/usr/bin/node /ruta/al/proyecto/server.js
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

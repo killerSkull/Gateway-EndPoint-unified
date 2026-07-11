@@ -1,0 +1,21 @@
+{
+  "name": "lmstudio-https-proxy",
+  "version": "1.0.0",
+  "description": "HTTPS reverse proxy for LM Studio local API",
+  "main": "server.js",
+  "scripts": {
+    "start": "npm run build:css && node server.js",
+    "generate-certs": "node generate-certs.js",
+    "build:css": "tailwindcss -i public/css/tailwind-input.css -o public/css/tailwind.css --minify",
+    "postinstall": "npm run build:css"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.3.1",
+    "express": "^4.18.2",
+    "http-proxy-middleware": "^2.0.6"
+  },
+  "devDependencies": {
+    "tailwindcss": "^3.4.19"
+  }
+}

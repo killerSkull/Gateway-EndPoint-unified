@@ -1,0 +1,36 @@
+# Dependencias
+node_modules/
+
+# Variables de entorno (NUNCA subir)
+.env
+.env.local
+
+# Certificados TLS (clave privada — NUNCA subir)
+certs/
+*.pem
+*.key
+*.crt
+
+# Datos en runtime con SECRETOS (API keys, endpoints con claves)
+data/*.json
+!data/*.example.json
+
+# Base de datos SQLite (runtime: keys hasheadas, audit log, settings)
+data/*.db
+data/*.db-wal
+data/*.db-shm
+data/*.migrated-bak
+
+# Logs
+*.log
+logs/
+
+# Configuración local del editor / herramientas
+.claude/
+.vscode/
+.idea/
+CLAUDE.md
+
+# Sistema
+.DS_Store
+Thumbs.db

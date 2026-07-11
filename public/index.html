@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>API Gateway</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <script>
+    // Apply saved theme before paint to avoid flash of incorrect theme
+    (function () {
+      try {
+        var saved = localStorage.getItem('theme');
+        var dark = saved ? saved === 'dark' : true;
+        document.documentElement.classList.toggle('dark', dark);
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="/css/tailwind.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <link rel="stylesheet" href="/css/custom.css">
+</head>
+<body class="min-h-screen">
+  <!-- Navbar -->
+  <nav class="navbar sticky top-0 z-50 border-b">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex items-center justify-between h-16">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 bg-gradient-to-br from-primary-500 to-primary-700 rounded-xl flex items-center justify-center shadow-lg shadow-primary-500/25">
+            <i class="fas fa-server text-white text-sm"></i>
+          </div>
+          <div>
+            <h1 class="text-lg font-bold tracking-tight txt-strong">API Gateway</h1>
+            <p class="text-[10px] txt-dim -mt-0.5">LM Studio Proxy</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <div id="global-status" class="flex items-center gap-2 px-3 py-1.5 rounded-full surface-1 border bdr">
+            <span class="relative flex h-2.5 w-2.5">
+              <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-yellow-400 opacity-75"></span>
+              <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-yellow-400"></span>
+            </span>
+            <span class="text-xs font-medium txt">Conectando...</span>
+          </div>
+          <button onclick="toggleHelp()" class="btn-icon" title="Instrucciones de uso">
+            <i class="fas fa-circle-question"></i>
+          </button>
+          <button onclick="toggleTheme()" class="btn-icon" title="Cambiar tema" id="theme-toggle">
+            <i class="fas fa-moon"></i>
+          </button>
+          <button onclick="logout()" class="btn-icon hidden" title="Cerrar sesión" id="logout-btn">
+            <i class="fas fa-right-from-bracket"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Main Content -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+    <!-- Tab Navigation -->
+    <div class="tab-bar flex gap-1 mb-6 p-1 rounded-xl border w-fit">
+      <button onclick="switchTab('dashboard')" class="tab-btn active px-4 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-1.5" data-tab="dashboard">
+        <i class="fas fa-chart-line"></i>Dashboard
+      </button>
+      <button onclick="switchTab('models')" class="tab-btn px-4 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-1.5" data-tab="models">
+        <i class="fas fa-cube"></i>Modelos
+      </button>
+      <button onclick="switchTab('endpoints')" class="tab-btn px-4 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-1.5" data-tab="endpoints">
+        <i class="fas fa-plug"></i>Endpoints
+      </button>
+      <button onclick="switchTab('settings')" class="tab-btn px-4 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-1.5" data-tab="settings">
+        <i class="fas fa-sliders"></i>Config
+      </button>
+    </div>
+
+    <!-- Dashboard Tab -->
+    <div id="tab-dashboard" class="tab-content animate-fade-in">
+      <!-- Status Cards -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+        <!-- LM Studio Status -->
+        <div class="card group">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="text-sm font-semibold txt uppercase tracking-wider">LM Studio</h3>
+            <div id="lm-status-dot" class="relative">
+              <span class="flex h-3 w-3">
+                <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-yellow-400 opacity-75"></span>
+                <span class="relative inline-flex rounded-full h-3 w-3 bg-yellow-400"></span>
+              </span>
+            </div>
+          </div>
+          <div id="lm-status-card" class="text-center py-4">
+            <div class="animate-spin w-8 h-8 border-2 border-primary-500 border-t-transparent rounded-full mx-auto mb-2"></div>
+            <p class="text-sm txt">Verificando conexión...</p>
+          </div>
+        </div>
+
+        <!-- llama.cpp Status -->
+        <div class="card group" id="llamacpp-card">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="text-sm font-semibold txt uppercase tracking-wider">llama.cpp</h3>
+            <div id="llamacpp-status-dot" class="relative">
+              <span class="flex h-3 w-3">
+                <span class="relative inline-flex rounded-full h-3 w-3 bg-slate-600"></span>
+              </span>
+            </div>
+          </div>
+          <div id="llamacpp-status-card" class="text-center py-4">
+            <div class="w-12 h-12 rounded-full bg-slate-500/10 flex items-center justify-center mx-auto mb-2">
+              <i class="fas fa-microchip text-slate-500 text-xl"></i>
+            </div>
+            <p class="text-sm txt">No configurado</p>
+          </div>
+        </div>
+
+        <!-- Models Loaded -->
+        <div class="card group">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="text-sm font-semibold txt uppercase tracking-wider">Modelos Cargados</h3>
+            <div class="w-8 h-8 rounded-lg bg-primary-500/10 flex items-center justify-center">
+              <i class="fas fa-cube text-primary-400 text-sm"></i>
+            </div>
+          </div>
+          <div id="models-count" class="text-center py-4">
+            <span class="text-4xl font-bold txt-strong">-</span>
+            <p class="text-sm txt mt-1">modelos activos</p>
+          </div>
+        </div>
+
+        <!-- Endpoints -->
+        <div class="card group">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="text-sm font-semibold txt uppercase tracking-wider">Endpoints</h3>
+            <div class="w-8 h-8 rounded-lg bg-emerald-500/10 flex items-center justify-center">
+              <i class="fas fa-plug text-emerald-400 text-sm"></i>
+            </div>
+          </div>
+          <div id="endpoints-count" class="text-center py-4">
+            <span class="text-4xl font-bold txt-strong">-</span>
+            <p class="text-sm txt mt-1">endpoints activos</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Connection Log -->
+      <div class="card">
+        <div class="flex items-center justify-between mb-4">
+          <div class="flex items-center gap-2">
+            <div class="w-8 h-8 rounded-lg surface-1 flex items-center justify-center">
+              <i class="fas fa-terminal txt text-sm"></i>
+            </div>
+            <h3 class="text-sm font-semibold txt uppercase tracking-wider">Log de Conectividad</h3>
+          </div>
+          <button onclick="clearLog()" class="btn-ghost btn-sm">
+            <i class="fas fa-trash"></i>Limpiar
+          </button>
+        </div>
+        <div id="connection-log" class="log-panel rounded-xl p-4 h-64 overflow-y-auto font-mono text-xs space-y-1.5">
+          <div class="txt-dim italic">Esperando eventos...</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Models Tab -->
+    <div id="tab-models" class="tab-content hidden animate-fade-in">
+      <div class="card mb-6">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="text-lg font-semibold txt-strong">
+            <i class="fas fa-cube mr-2 text-primary-400"></i>Modelos Disponibles
+          </h3>
+          <button onclick="loadModels()" class="btn-secondary btn-sm">
+            <i class="fas fa-sync-alt"></i>Actualizar
+          </button>
+        </div>
+        <div id="models-list" class="space-y-3">
+          <div class="text-center py-8 txt">
+            <div class="animate-spin w-8 h-8 border-2 border-primary-500 border-t-transparent rounded-full mx-auto mb-3"></div>
+            Cargando modelos...
+          </div>
+        </div>
+      </div>
+
+      <!-- Load Model -->
+      <div class="card">
+        <h3 class="text-lg font-semibold txt-strong mb-4">
+          <i class="fas fa-download mr-2 text-emerald-400"></i>Cargar Modelo
+        </h3>
+        <div class="flex flex-col sm:flex-row gap-3">
+          <div class="input-wrapper flex-1">
+            <i class="fas fa-search input-icon"></i>
+            <input id="model-to-load" type="text" placeholder="Ej: llama-3.2-1b, gemma-3-270m..." class="input-field">
+          </div>
+          <button onclick="loadModel()" class="btn-primary">
+            <i class="fas fa-play"></i>Cargar
+          </button>
+        </div>
+      </div>
+    </div>
+
+
+    <!-- Endpoints Tab -->
+    <div id="tab-endpoints" class="tab-content hidden animate-fade-in">
+      <!-- Preset Endpoints -->
+      <div class="card mb-6">
+        <div class="flex items-center gap-3 mb-4">
+          <div class="w-9 h-9 rounded-xl bg-yellow-500/10 flex items-center justify-center">
+            <i class="fas fa-bolt text-yellow-400"></i>
+          </div>
+          <div>
+            <h3 class="text-lg font-semibold txt-strong">Endpoints de Terceros</h3>
+            <p class="text-xs txt">Proveedores preconfigurados con formato compatible</p>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <button onclick="addPresetEndpoint('deepseek')" class="preset-card group">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-xl bg-blue-500/10 flex items-center justify-center group-hover:bg-blue-500/20 transition-colors">
+                <img src="/images/deepseek.svg" class="w-6 h-6" alt="DeepSeek">
+              </div>
+              <div class="text-left">
+                <p class="font-semibold txt-strong">DeepSeek</p>
+                <p class="text-xs txt">api.deepseek.com</p>
+              </div>
+            </div>
+            <div class="mt-2">
+              <span class="badge badge-info">OpenAI Compatible</span>
+            </div>
+          </button>
+
+          <button onclick="addPresetEndpoint('anthropic')" class="preset-card group">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-xl bg-stone-500/10 flex items-center justify-center group-hover:bg-stone-500/20 transition-colors">
+                <img src="/images/anthropic.svg" class="w-6 h-6 endpoint-logo-invert" alt="Anthropic">
+              </div>
+              <div class="text-left">
+                <p class="font-semibold txt-strong">Anthropic</p>
+                <p class="text-xs txt">api.anthropic.com</p>
+              </div>
+            </div>
+            <div class="mt-2">
+              <span class="badge badge-warning">Anthropic Format</span>
+            </div>
+          </button>
+
+          <button onclick="addPresetEndpoint('openai')" class="preset-card group">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-xl bg-emerald-500/10 flex items-center justify-center group-hover:bg-emerald-500/20 transition-colors">
+                <img src="/images/openai.svg" class="w-6 h-6" alt="OpenAI">
+              </div>
+              <div class="text-left">
+                <p class="font-semibold txt-strong">OpenAI</p>
+                <p class="text-xs txt">api.openai.com</p>
+              </div>
+            </div>
+            <div class="mt-2">
+              <span class="badge badge-success">OpenAI Format</span>
+            </div>
+          </button>
+        </div>
+      </div>
+
+      <!-- Custom Endpoint -->
+      <div class="card mb-6">
+        <div class="flex items-center gap-3 mb-4">
+          <div class="w-9 h-9 rounded-xl bg-primary-500/10 flex items-center justify-center">
+            <i class="fas fa-plus-circle text-primary-400"></i>
+          </div>
+          <div>
+            <h3 class="text-lg font-semibold txt-strong">Agregar Endpoint Personalizado</h3>
+            <p class="text-xs txt">Configura tu propio proveedor de API</p>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+          <div class="input-group">
+            <label class="input-label" for="ep-name"><i class="fas fa-tag mr-1 txt-dim"></i>Nombre</label>
+            <input id="ep-name" type="text" placeholder="Mi API" class="input-field">
+          </div>
+          <div class="input-group">
+            <label class="input-label" for="ep-format"><i class="fas fa-exchange-alt mr-1 txt-dim"></i>Tipo de Formato</label>
+            <select id="ep-format" class="input-field">
+              <option value="openai">OpenAI Compatible</option>
+              <option value="anthropic">Anthropic Compatible</option>
+              <option value="custom">Custom (passthrough)</option>
+            </select>
+          </div>
+          <div class="input-group">
+            <label class="input-label" for="ep-url"><i class="fas fa-link mr-1 txt-dim"></i>URL Base</label>
+            <div class="input-wrapper">
+              <i class="fas fa-globe input-icon"></i>
+              <input id="ep-url" type="text" placeholder="https://api.ejemplo.com" class="input-field">
+            </div>
+          </div>
+          <div class="input-group">
+            <label class="input-label" for="ep-key"><i class="fas fa-lock mr-1 txt-dim"></i>API Key <span class="optional">(opcional)</span></label>
+            <div class="input-wrapper">
+              <i class="fas fa-key input-icon"></i>
+              <input id="ep-key" type="password" placeholder="sk-..." class="input-field">
+            </div>
+          </div>
+          <div class="input-group">
+            <label class="input-label" for="ep-model"><i class="fas fa-cube mr-1 txt-dim"></i>Modelo por Defecto <span class="optional">(opcional)</span></label>
+            <input id="ep-model" type="text" placeholder="gpt-4o, claude-3, deepseek-chat..." class="input-field">
+          </div>
+          <div class="flex items-end">
+            <button onclick="addCustomEndpoint()" class="btn-success w-full">
+              <i class="fas fa-plus-circle"></i>Agregar Endpoint
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Active Endpoints List -->
+      <div class="card mb-6">
+        <div class="flex items-center gap-3 mb-4">
+          <div class="w-9 h-9 rounded-xl surface-2 flex items-center justify-center">
+            <i class="fas fa-list txt"></i>
+          </div>
+          <div>
+            <h3 class="text-lg font-semibold txt-strong">Endpoints Configurados</h3>
+            <p class="text-xs txt" id="endpoints-subtitle">0 endpoints activos</p>
+          </div>
+        </div>
+        <div id="endpoints-list" class="space-y-3">
+          <div class="text-center py-10 txt-dim">
+            <i class="fas fa-plug text-4xl mb-3 opacity-20"></i>
+            <p class="text-sm">No hay endpoints configurados</p>
+            <p class="text-xs txt-dim mt-1">Agrega uno desde arriba</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- API Keys for External Access -->
+      <div class="card">
+        <div class="flex items-center gap-3 mb-4">
+          <div class="w-9 h-9 rounded-xl bg-yellow-500/10 flex items-center justify-center">
+            <i class="fas fa-key text-yellow-400"></i>
+          </div>
+          <div>
+            <h3 class="text-lg font-semibold txt-strong">API Keys de Acceso</h3>
+            <p class="text-xs txt">Para autenticar aplicaciones externas</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 p-3 surface-1 border bdr rounded-xl mb-4 text-xs txt">
+          <i class="fas fa-info-circle text-primary-400 shrink-0"></i>
+          <span>Usa el header <code class="code-chip">Authorization: Bearer gw_xxx</code> en tus requests</span>
+        </div>
+        <div id="api-keys-list" class="space-y-2">
+          <div class="text-center py-6 txt-dim text-sm">No hay API keys</div>
+        </div>
+        <div class="mt-4">
+          <button onclick="createApiKey()" class="btn-primary btn-sm">
+            <i class="fas fa-plus-circle"></i>Generar API Key
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Settings Tab -->
+    <div id="tab-settings" class="tab-content hidden animate-fade-in">
+      <div class="card mb-6">
+        <div class="flex items-center gap-3 mb-6">
+          <div class="w-9 h-9 rounded-xl bg-primary-500/10 flex items-center justify-center">
+            <i class="fas fa-sliders text-primary-400"></i>
+          </div>
+          <div>
+            <h3 class="text-lg font-semibold txt-strong">Proveedores Locales</h3>
+            <p class="text-xs txt">Activa o desactiva cada backend local</p>
+          </div>
+        </div>
+        <div id="settings-providers-list" class="space-y-4">
+          <div class="text-center py-8 txt-dim">Cargando configuración...</div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 space-y-2"></div>
+
+  <!-- Help Modal -->
+  <div id="help-modal" class="modal-overlay fixed inset-0 z-50 hidden items-center justify-center p-4" onclick="closeHelp(event)">
+    <div class="modal-backdrop absolute inset-0" aria-hidden="true"></div>
+    <div class="modal-panel relative w-full max-w-3xl max-h-[85vh] flex flex-col rounded-2xl shadow-2xl animate-slide-up" role="dialog" aria-modal="true" aria-labelledby="help-title" onclick="event.stopPropagation()">
+      <!-- Header -->
+      <div class="modal-header flex items-center justify-between px-6 py-4 rounded-t-2xl">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 bg-gradient-to-br from-primary-500 to-primary-700 rounded-xl flex items-center justify-center shadow-lg shadow-primary-500/25">
+            <i class="fas fa-circle-question text-white text-sm"></i>
+          </div>
+          <div>
+            <h2 id="help-title" class="text-lg font-bold txt-strong">Instrucciones de Uso</h2>
+            <p class="text-xs txt-dim">API Gateway · LM Studio Proxy v1.0</p>
+          </div>
+        </div>
+        <button onclick="closeHelp()" class="btn-icon" title="Cerrar">
+          <i class="fas fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <!-- Content -->
+      <div class="modal-body flex-1 overflow-y-auto p-6 space-y-8 text-sm txt">
+
+        <!-- Overview -->
+        <section>
+          <h3 class="modal-section-title"><i class="fas fa-info-circle text-primary-500"></i>¿Qué es esto?</h3>
+          <p class="leading-relaxed">Un gateway que expone tu <strong>LM Studio</strong> local como una API compatible con OpenAI, con soporte de <strong>streaming</strong>. Está publicado en internet de forma segura mediante <strong>Cloudflare Tunnel</strong>, así que puedes usarlo desde cualquier cliente (Warp, apps de IA, scripts) sin abrir puertos. También puedes agregar endpoints de terceros (DeepSeek, Anthropic, OpenAI) y consumirlos desde un solo lugar con formato unificado.</p>
+          <div class="callout callout-info mt-3">
+            <div class="callout-header"><i class="fas fa-globe"></i>URLs de acceso</div>
+            <ul class="mt-2 space-y-1 list-disc list-inside">
+<li>Pública (internet): <code class="code-chip">https://api.tudominio.com</code></li>
+              <li>Local (esta red): <code class="code-chip">https://localhost:3443</code></li>
+            </ul>
+          </div>
+        </section>
+
+        <!-- Usar en Warp / clientes OpenAI -->
+        <section>
+          <h3 class="modal-section-title"><i class="fas fa-terminal text-primary-500"></i>Usar en Warp / clientes OpenAI</h3>
+          <div class="callout callout-success">
+            <div class="callout-header"><i class="fas fa-plug"></i>Configuración del proveedor</div>
+            <ul class="mt-2 space-y-1.5 list-disc list-inside">
+<li><strong>Base URL:</strong> <code class="code-chip">https://api.tudominio.com/v1</code></li>
+              <li><strong>API Key:</strong> cualquier texto (o una clave <code>gw_...</code> si activas auth)</li>
+              <li><strong>Model:</strong> el modelo cargado en LM Studio (p. ej. <code>gemma-4-e4b-it</code>)</li>
+            </ul>
+            <p class="mt-2 text-xs txt-dim">El cliente añade <code>/chat/completions</code> automáticamente — no dupliques <code>/v1</code> en la URL.</p>
+          </div>
+        </section>
+
+        <!-- Quick Start -->
+        <section>
+          <h3 class="modal-section-title"><i class="fas fa-rocket text-emerald-500"></i>Inicio Rápido</h3>
+          <div class="space-y-3">
+            <div class="callout callout-info">
+              <div class="callout-header"><i class="fas fa-list"></i>Listar modelos disponibles</div>
+<pre class="callout-code">curl https://api.tudominio.com/v1/models</pre>
+            </div>
+            <div class="callout callout-success">
+              <div class="callout-header"><i class="fas fa-comment"></i>Chat (OpenAI format)</div>
+              <pre class="callout-code">curl -X POST https://api.tudominio.com/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "gemma-4-e4b-it",
+    "messages": [{"role": "user", "content": "Hola"}]
+  }'</pre>
+            </div>
+            <div class="callout callout-success">
+              <div class="callout-header"><i class="fas fa-bolt"></i>Chat con streaming (SSE)</div>
+              <pre class="callout-code">curl -N -X POST https://api.tudominio.com/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "gemma-4-e4b-it",
+    "messages": [{"role": "user", "content": "Hola"}],
+    "stream": true
+  }'</pre>
+            </div>
+            <div class="callout callout-info">
+              <div class="callout-header"><i class="fas fa-brain"></i>Chat con endpoint de terceros</div>
+              <pre class="callout-code">curl -X POST https://api.tudominio.com/api/gateway/chat/{endpoint_id} \
+  -H "Content-Type: application/json" \
+  -d '{"messages": [{"role": "user", "content": "Hola"}]}'</pre>
+            </div>
+          </div>
+        </section>
+
+        <!-- Authentication -->
+        <section>
+          <h3 class="modal-section-title"><i class="fas fa-key text-yellow-500"></i>Autenticación</h3>
+          <div class="callout callout-warning">
+            <div class="callout-header"><i class="fas fa-shield"></i>API Keys para acceso externo</div>
+            <p class="mt-1">Genera API Keys desde la pestaña <strong>Endpoints</strong> y úsalas en el header:</p>
+            <pre class="callout-code mt-2">Authorization: Bearer gw_tuclaveaqui</pre>
+          </div>
+        </section>
+
+        <!-- Available Endpoints -->
+        <section>
+          <h3 class="modal-section-title"><i class="fas fa-code-branch text-primary-500"></i>Endpoints Disponibles</h3>
+          <div class="space-y-2">
+            <div class="endpoint-row">
+              <span><span class="http-get">GET</span> <code>/health</code></span>
+              <span class="text-xs txt-dim">Estado del servidor</span>
+            </div>
+            <div class="endpoint-row">
+              <span><span class="http-get">GET</span> <code>/v1/models</code></span>
+              <span class="text-xs txt-dim">Listar modelos (OpenAI)</span>
+            </div>
+            <div class="endpoint-row">
+              <span><span class="http-post">POST</span> <code>/v1/chat/completions</code></span>
+              <span class="text-xs txt-dim">Chat (OpenAI · streaming)</span>
+            </div>
+            <div class="endpoint-row">
+              <span><span class="http-post">POST</span> <code>/api/gateway/chat/:id</code></span>
+              <span class="text-xs txt-dim">Chat vía endpoint remoto</span>
+            </div>
+            <div class="endpoint-row">
+              <span><span class="http-warn">POST</span> <code>/api/v1/models/load</code></span>
+              <span class="text-xs txt-dim">Cargar modelo</span>
+            </div>
+            <div class="endpoint-row">
+              <span><span class="http-del">POST</span> <code>/api/v1/models/unload</code></span>
+              <span class="text-xs txt-dim">Descargar modelo</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Third-Party Endpoints -->
+        <section>
+          <h3 class="modal-section-title"><i class="fas fa-plug text-purple-500"></i>Endpoints de Terceros</h3>
+          <div class="callout callout-info">
+            <div class="callout-header"><i class="fas fa-exchange-alt"></i>Conversión automática de formato</div>
+            <p class="mt-1">El gateway convierte automáticamente entre formatos, incluso en <strong>streaming</strong>:</p>
+            <ul class="mt-2 space-y-1 list-disc list-inside">
+              <li><strong>OpenAI</strong> ↔ <strong>Anthropic</strong> (mensajes y stream SSE)</li>
+              <li>Solo agrega el endpoint con API Key desde la pestaña <strong>Endpoints</strong></li>
+              <li>Selecciona el formato correcto al crearlo</li>
+            </ul>
+          </div>
+        </section>
+
+        <!-- Infraestructura -->
+        <section>
+          <h3 class="modal-section-title"><i class="fas fa-server text-emerald-500"></i>Infraestructura</h3>
+          <div class="callout callout-info">
+            <div class="callout-header"><i class="fas fa-gears"></i>Arranque automático</div>
+            <p class="mt-1">El gateway y el túnel arrancan solos al encender el equipo mediante <strong>systemd</strong>:</p>
+            <ul class="mt-2 space-y-1 list-disc list-inside">
+              <li><code>lmgateway.service</code> → el gateway (este servidor)</li>
+              <li><code>cloudflared.service</code> → el túnel de Cloudflare</li>
+            </ul>
+            <pre class="callout-code mt-2">sudo systemctl restart lmgateway   # reiniciar tras cambios
+journalctl -u lmgateway -f          # ver logs en vivo</pre>
+          </div>
+        </section>
+
+        <!-- Security -->
+        <section>
+          <h3 class="modal-section-title"><i class="fas fa-shield-halved text-red-500"></i>Seguridad</h3>
+          <div class="callout callout-danger">
+            <div class="callout-header"><i class="fas fa-triangle-exclamation"></i>Importante</div>
+            <ul class="mt-2 space-y-1.5 list-disc list-inside">
+              <li>La ruta <code>/v1/*</code> está <strong>abierta a internet</strong> sin clave: cualquiera con la URL puede usar tu LM Studio. Activa autenticación por API Key si lo expones de forma permanente.</li>
+              <li>El TLS público lo gestiona <strong>Cloudflare</strong> (certificado válido). El certificado local del gateway es auto-firmado, por eso el túnel usa <em>No TLS Verify</em>.</li>
+              <li>Tu LM Studio está en tu red local (<code class="code-chip">http://&lt;IP-LAN&gt;:1234</code>) — solo accesible dentro de tu red.</li>
+            </ul>
+          </div>
+        </section>
+
+        <!-- Tips -->
+        <section>
+          <h3 class="modal-section-title"><i class="fas fa-lightbulb text-yellow-500"></i>Tips</h3>
+          <div class="space-y-3">
+            <div class="callout callout-warning">
+              <div class="callout-header"><i class="fas fa-clock"></i>Timeouts en modelos grandes</div>
+              <p class="mt-1">Si usas modelos grandes (&gt;7B), el primer request puede tardar hasta 2 minutos mientras el modelo se carga en memoria.</p>
+            </div>
+            <div class="callout callout-warning">
+              <div class="callout-header"><i class="fas fa-robot"></i>Cloudflare "Block AI bots"</div>
+              <p class="mt-1">Algunos clientes (como Warp) envían user-agent de IA y Cloudflare puede bloquearlos con <strong>403</strong>. Crea una regla WAF <em>Skip</em> para <code>api.tudominio.com</code> o desactiva el bloqueo de bots IA.</p>
+            </div>
+            <div class="callout callout-success">
+              <div class="callout-header"><i class="fas fa-wand-magic-sparkles"></i>Modelo por defecto</div>
+              <p class="mt-1">Al crear un endpoint de terceros, puedes definir un modelo por defecto. Si no envías el campo <code>model</code> en el request, se usará ese automáticamente.</p>
+            </div>
+          </div>
+        </section>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- Login Overlay -->
+  <div id="login-overlay" class="hidden fixed inset-0 z-[100] flex items-center justify-center p-4" style="background:rgba(0,0,0,.7);backdrop-filter:blur(4px)">
+    <div class="card w-full max-w-sm animate-slide-up">
+      <div class="text-center mb-5">
+        <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-primary-500 to-primary-700 flex items-center justify-center mx-auto mb-3 shadow-lg shadow-primary-500/25">
+          <i class="fas fa-lock text-white text-xl"></i>
+        </div>
+        <h2 class="text-lg font-bold txt-strong">Acceso restringido</h2>
+        <p class="text-xs txt-dim mt-1" id="login-hint">Introduce el Admin Token para administrar el gateway.</p>
+      </div>
+      <form onsubmit="submitLogin(event)" class="space-y-3">
+        <!-- PIN mode: input de 4 dígitos con estilo centrado -->
+        <div id="login-pin-group" class="hidden">
+          <input id="login-token" type="password" inputmode="numeric" maxlength="4" autocomplete="off"
+                 placeholder="0000" class="input-field w-full text-center text-2xl tracking-[0.5em] font-mono" />
+        </div>
+        <!-- Admin Token mode: input tipo password normal -->
+        <div id="login-token-group">
+          <input id="login-token-alt" type="password" autocomplete="current-password" placeholder="Admin Token"
+                 class="input-field w-full" />
+        </div>
+        <p id="login-error" class="hidden text-xs text-red-400 flex items-center gap-1.5">
+          <i class="fas fa-exclamation-circle"></i><span>Credencial inválida</span>
+        </p>
+        <button type="submit" class="btn-primary w-full justify-center" id="login-submit-btn">
+          <i class="fas fa-right-to-bracket"></i>Entrar
+        </button>
+        <button type="button" onclick="toggleLoginMode()" id="login-mode-switch" class="hidden btn-ghost btn-sm w-full text-xs txt-dim">
+          Usar Admin Token
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- PIN Creation Dialog -->
+  <div id="pin-setup-overlay" class="hidden fixed inset-0 z-[110] flex items-center justify-center p-4" style="background:rgba(0,0,0,.7);backdrop-filter:blur(4px)">
+    <div class="card w-full max-w-sm animate-slide-up">
+      <div class="text-center mb-5">
+        <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-yellow-500 to-orange-500 flex items-center justify-center mx-auto mb-3 shadow-lg shadow-yellow-500/25">
+          <i class="fas fa-fingerprint text-white text-xl"></i>
+        </div>
+        <h2 class="text-lg font-bold txt-strong">Crear PIN de acceso</h2>
+        <p class="text-xs txt-dim mt-1">Elige un PIN de 4 dígitos para acceder al panel sin el Admin Token.</p>
+      </div>
+      <form onsubmit="submitPinSetup(event)" class="space-y-3">
+        <input id="pin-setup-input" type="password" inputmode="numeric" maxlength="4" autocomplete="off"
+               placeholder="0000" class="input-field w-full text-center text-2xl tracking-[0.5em] font-mono" />
+        <p id="pin-setup-error" class="hidden text-xs text-red-400 flex items-center gap-1.5">
+          <i class="fas fa-exclamation-circle"></i><span id="pin-setup-error-text">PIN inválido</span>
+        </p>
+        <button type="submit" class="btn-primary w-full justify-center">
+          <i class="fas fa-check"></i>Guardar PIN
+        </button>
+        <button type="button" onclick="skipPinSetup()" class="btn-ghost btn-sm w-full text-xs txt-dim">
+          Omitir (usar Admin Token siempre)
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <script src="/js/app.js"></script>
+</body>
+</html>
